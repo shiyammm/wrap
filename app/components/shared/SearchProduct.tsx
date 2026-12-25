@@ -1,41 +1,96 @@
 "use client";
 
-import { Input } from "@/components/ui/input";
 import { Search } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useId, useState } from "react";
+import { cn } from "@/lib/utils";
 
-const SearchProduct = () => {
+type SearchFormProps = {
+    initialQuery: string;
+    paramsString: string;
+    className?: string;
+    onSubmitted?: () => void;
+};
+
+function SearchForm({
+    initialQuery,
+    paramsString,
+    className,
+    onSubmitted
+}: SearchFormProps) {
     const router = useRouter();
-    const searchParams = useSearchParams();
-    const [searchTerm, setSearchTerm] = useState(
-        searchParams.get("search") || ""
-    );
+    const inputId = useId();
+    const [searchTerm, setSearchTerm] = useState(initialQuery);
 
-    const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const value = e.target.value.trim();
-        setSearchTerm(value);
-        const params = new URLSearchParams(searchParams);
+    const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+
+        const value = searchTerm.trim();
+        const params = new URLSearchParams(paramsString);
+
         if (value) {
             params.set("search", value);
-            params.set("page", (1).toString());
+            params.set("page", "1");
         } else {
             params.delete("search");
+            params.delete("page");
         }
-        router.push(`/shop?${params.toString()}`);
+
+        const query = params.toString();
+        router.push(query ? `/shop?${query}` : "/shop");
+        onSubmitted?.();
     };
 
     return (
-        <div className="flex items-center relative ml-auto w-full max-w-[280px]">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-                type="text"
-                placeholder="Search gifts..."
-                className="pl-8"
+        <form
+            role="search"
+            onSubmit={handleSubmit}
+            className={cn("relative", className)}
+        >
+            <label htmlFor={inputId} className="sr-only">
+                Search gifts
+            </label>
+            <input
+                id={inputId}
+                type="search"
+                name="search"
                 value={searchTerm}
-                onChange={handleSearch}
+                onChange={(event) => setSearchTerm(event.target.value)}
+                placeholder="Search gifts…"
+                autoComplete="off"
+                enterKeyHint="search"
+                className="h-10 w-full rounded-full border border-ink/10 bg-white/65 pl-9 pr-3 text-sm text-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.65)] transition-colors placeholder:text-ink-soft/75 hover:border-ink/20 focus:border-brand/40 focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/25 [&::-webkit-search-cancel-button]:hidden"
             />
-        </div>
+            <button
+                type="submit"
+                aria-label="Search"
+                className="absolute left-1 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-ink-soft transition-colors hover:bg-ink/5 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            >
+                <Search aria-hidden="true" className="size-4" />
+            </button>
+        </form>
+    );
+}
+
+type SearchProductProps = {
+    className?: string;
+    onSubmitted?: () => void;
+};
+
+const SearchProduct = ({ className, onSubmitted }: SearchProductProps) => {
+    const searchParams = useSearchParams();
+    const query = searchParams.get("search") || "";
+
+    // Remount the form with a fresh initial value whenever the URL query
+    // changes, avoiding a synchronising effect.
+    return (
+        <SearchForm
+            key={query}
+            initialQuery={query}
+            paramsString={searchParams.toString()}
+            className={className}
+            onSubmitted={onSubmitted}
+        />
     );
 };
 

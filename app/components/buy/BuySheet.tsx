@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Dispatch, SetStateAction, useEffect, useState } from "react";
+import { Dispatch, SetStateAction, useMemo, useState } from "react";
 
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import ShippingMethod from "../cart/ShippingMethod";
@@ -8,8 +8,7 @@ import GiftWrap from "../cart/GiftWrap";
 import PaymentOption from "../cart/PaymentOption";
 import Subtotal from "../cart/Subtotal";
 import useOrder from "@/hooks/use-order";
-import { useSession } from "@/lib/auth-client";
-import { Product, } from "@/prisma/generated";
+import { Product } from "@/prisma/generated";
 import { useCheckout } from "@/hooks/use-checkout";
 import { currency, WrappingOptions } from "@/constants";
 import { Badge } from "@/components/ui/badge";
@@ -49,17 +48,16 @@ const BuySheet = ({
     discountedPrice: number;
     inStock: number;
 }) => {
-    const [items, setItems] = useState<ItemsState[] | []>([]);
     const [quantity, setQuantity] = useState(1);
-
-    useEffect(() => {
-        setItems([
+    const items = useMemo<ItemsState[]>(
+        () => [
             {
-                productId: productId,
-                quantity: quantity
+                productId,
+                quantity
             }
-        ]);
-    }, [productId, quantity]);
+        ],
+        [productId, quantity]
+    );
 
     const {
         paymentMethod,

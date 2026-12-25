@@ -5,11 +5,22 @@ import {
     getProducts,
     getProductsByCategory
 } from "@/lib/actions/products.action";
+import { isDatabaseConfigured } from "@/lib/database";
 import React from "react";
 
 export async function generateStaticParams() {
-    const products = await getProducts();
-    return products.map((p) => ({ productId: p.id }));
+    if (!isDatabaseConfigured()) return [];
+
+    try {
+        const products = await getProducts();
+        return products.map((p) => ({ productId: p.id }));
+    } catch (error) {
+        console.warn(
+            "Skipping product pre-rendering: database unavailable.",
+            error instanceof Error ? error.message : error
+        );
+        return [];
+    }
 }
 
 export const revalidate = 60;

@@ -4,16 +4,27 @@ import {
     getCategoryName,
     getProductsByCategory
 } from "@/lib/actions/products.action";
+import { isDatabaseConfigured } from "@/lib/database";
 import { notFound } from "next/navigation";
 import React from "react";
 
 export const revalidate = 60;
 
 export const generateStaticParams = async () => {
-    const categories = await getAllCategoriesNames();
-    return categories.map((category) => ({
-        categoryId: category.id
-    }));
+    if (!isDatabaseConfigured()) return [];
+
+    try {
+        const categories = await getAllCategoriesNames();
+        return categories.map((category) => ({
+            categoryId: category.id
+        }));
+    } catch (error) {
+        console.warn(
+            "Skipping category pre-rendering: database unavailable.",
+            error instanceof Error ? error.message : error
+        );
+        return [];
+    }
 };
 
 type paramsType = Promise<{ categoryId: string }>;

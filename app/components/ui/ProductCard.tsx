@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { currency } from "@/constants";
+import { formatMoney } from "@/lib/format";
 import {
     addToCart,
     getProductFromCart,
@@ -9,8 +10,9 @@ import {
 } from "@/lib/actions/cart.action";
 import { useSession } from "@/lib/auth-client";
 import { Category, Product, Review } from "@/prisma/generated";
-import { Minus, Plus } from "lucide-react";
+import { ArrowUpRight, Minus, Plus, Star } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -30,9 +32,8 @@ function ProductCard({
 }: Product & {
     category: Category | null;
     seller: { name: string };
-    reviews: Review;
+    reviews?: Partial<Review> | null;
 }) {
-    const averageRating = reviews.rating > 0 ? reviews.rating : "4.8";
     const router = useRouter();
     const { data } = useSession();
     const [isPending, startTransition] = useTransition();
@@ -40,12 +41,26 @@ function ProductCard({
     const [openBuyNow, setOpenBuyNow] = useState(false);
 
     const userId = data?.user?.id || "";
+    const ratingValue =
+        reviews?.rating && reviews.rating > 0 ? reviews.rating : null;
+
+    const hasDiscount =
+        typeof discountedPrice === "number" &&
+        discountedPrice > 0 &&
+        discountedPrice < basePrice;
+    const effectivePrice = hasDiscount ? discountedPrice! : basePrice;
+    const compareAt = hasDiscount ? basePrice : null;
+    const discountPercent = hasDiscount
+        ? Math.round((1 - effectivePrice / basePrice) * 100)
+        : 0;
+    const canBuy = inStock > 0;
+    const visibleQuantity = userId ? quantity : 0;
 
     const fetchProductFromCart = async () => {
-        if (!data?.user?.id) return;
+        if (!userId) return;
 
         try {
-            const res = await getProductFromCart(id, data.user.id);
+            const res = await getProductFromCart(id, userId);
             const firstProduct = res?.product?.[0];
 
             if (firstProduct?.productId === id) {
@@ -60,15 +75,36 @@ function ProductCard({
     };
 
     useEffect(() => {
-        fetchProductFromCart();
-    }, [data?.user.id]);
+        if (!userId) return;
+
+        let active = true;
+
+        getProductFromCart(id, userId)
+            .then((res) => {
+                if (!active) return;
+                const firstProduct = res?.product?.[0];
+                setQuantity(
+                    firstProduct?.productId === id
+                        ? firstProduct.quantity
+                        : 0
+                );
+            })
+            .catch((err) => {
+                console.error("Failed to fetch cart product", err);
+                if (active) setQuantity(0);
+            });
+
+        return () => {
+            active = false;
+        };
+    }, [id, userId]);
 
     const onAddToCart = async (
-        id: string,
-        quantity: number,
-        userId: string
+        productId: string,
+        quantityToAdd: number,
+        currentUserId: string
     ) => {
-        if (!userId) {
+        if (!currentUserId) {
             toast.error("You must be logged in to add items to the cart.");
             setTimeout(() => {
                 router.push("/login");
@@ -78,7 +114,11 @@ function ProductCard({
 
         startTransition(async () => {
             try {
-                const res = await addToCart(id, quantity, userId);
+                const res = await addToCart(
+                    productId,
+                    quantityToAdd,
+                    currentUserId
+                );
 
                 if (!res) {
                     throw new Error("Failed to add item to cart");
@@ -90,24 +130,29 @@ function ProductCard({
                 });
             } catch (error) {
                 console.error("Add to cart error:", error);
-                toast.error("Something went wrong while adding item to cart.");
+                toast.error(
+                    "Something went wrong while adding item to cart."
+                );
             }
         });
     };
 
-    const onBuyNow = async () => {
-        if (!data?.user.id) {
-            toast.error("You must be logged in buy products");
+    const onBuyNow = () => {
+        if (!userId) {
+            toast.error("Please log in to buy this gift.");
+            setTimeout(() => {
+                router.push("/login");
+            }, 1500);
+            return;
         }
-        try {
-            setOpenBuyNow(true);
-        } catch (error) {
-            console.error(error);
-        }
+        setOpenBuyNow(true);
     };
 
-    const updateQuantity = async (id: string, change: number) => {
-        if (!data?.user.id) return;
+    const updateQuantity = async (
+        productId: string,
+        change: number
+    ) => {
+        if (!userId) return;
 
         const newQuantity = quantity + change;
 
@@ -118,9 +163,9 @@ function ProductCard({
 
         try {
             const result = await updateCartFromCard(
-                data.user.id,
+                userId,
                 newQuantity,
-                id
+                productId
             );
 
             if (!result) {
@@ -139,111 +184,167 @@ function ProductCard({
 
     return (
         <>
-            <div className="flex min-w-[340px] flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition-all duration-300 hover:shadow-md dark:border-gray-800 dark:bg-gray-900 ">
-                <div
-                    className="group relative cursor-pointer"
-                    onClick={() => router.push(`/shop/${id}`)}
-                >
-                    <div className="relative overflow-hidden bg-gradient-to-br from-wrap-orange/40 to-pink-50 p-5 dark:from-rose-950/30 dark:to-pink-950/30">
-                        <div className="absolute -bottom-10 left-1/2 h-40 w-40 -translate-x-1/2 transform rounded-full bg-rose-500/20 blur-3xl"></div>
-
+            <article className="group relative flex h-full flex-col rounded-[1.75rem] border border-ink/10 bg-cream-50 p-3 shadow-[0_18px_40px_-34px_rgba(30,25,21,0.45)] transition-[border-color,box-shadow] duration-300 hover:border-ink/20 hover:shadow-[0_28px_55px_-36px_rgba(30,25,21,0.5)]">
+                <div className="relative overflow-hidden rounded-[1.3rem] bg-gradient-to-br from-[#fbe9dd] via-[#f7e1d2] to-[#efd0bd]">
+                    <div className="relative aspect-[4/5] overflow-hidden">
                         <Image
-                            src={images[0]}
-                            alt={name}
-                            width={290}
-                            height={290}
-                            className="mx-auto h-[200px] object-contain rounded-lg transition-transform duration-500 group-hover:scale-105"
+                            src={images?.[0] || "/images/wrap-premium.jpg"}
+                            alt=""
+                            fill
+                            sizes="(min-width: 1024px) 22vw, (min-width: 640px) 45vw, 90vw"
+                            className="object-contain p-4 transition-transform duration-700 ease-out group-hover:scale-[1.04] motion-reduce:transform-none motion-reduce:transition-none"
                         />
                     </div>
+                    {discountPercent > 0 && (
+                        <span className="absolute left-3.5 top-3.5 rounded-full bg-cream-50/95 px-3 py-1.5 text-[0.64rem] font-semibold uppercase tracking-[0.14em] text-brand shadow-sm backdrop-blur">
+                            Save {discountPercent}%
+                        </span>
+                    )}
+                </div>
 
-                    {/* Content */}
-                    <div className="flex flex-1 flex-col p-5">
-                        <div>
-                            <h3 className="mb-1.5 text-lg font-semibold text-gray-900 dark:text-white">
-                                {name.slice(0, 25)}...
-                            </h3>
+                <div className="flex flex-1 flex-col px-2 pb-2 pt-4">
+                    <div className="flex items-center justify-between gap-3 text-[0.64rem] font-semibold uppercase tracking-[0.16em] text-ink-soft">
+                        <span className="capitalize">
+                            {category?.name || "Gift"}
+                        </span>
+                        <span className="truncate font-medium normal-case tracking-normal text-ink-soft/85">
+                            By {seller?.name || "Wrap It"}
+                        </span>
+                    </div>
 
-                            <div className="mb-2 flex items-center text-sm text-gray-600 dark:text-gray-400">
-                                <span className="capitalize">
-                                    {category?.name}
+                    <h3 className="mt-2.5 font-display text-[1.35rem] font-semibold leading-[1.14] tracking-[-0.018em] text-ink">
+                        <Link
+                            href={`/shop/${id}`}
+                            className="transition-colors after:absolute after:inset-0 after:z-0 hover:text-brand"
+                        >
+                            {name}
+                        </Link>
+                    </h3>
+
+                    <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                        {ratingValue ? (
+                            <span className="inline-flex items-center gap-1 font-semibold text-ink">
+                                <Star
+                                    aria-hidden="true"
+                                    className="size-3.5 fill-brand-bright text-brand-bright"
+                                />
+                                {ratingValue.toFixed(1)}
+                                <span className="font-normal text-ink-soft">
+                                    rating
                                 </span>
-                                <span className="mx-2">•</span>
-                                <span>By {seller.name}</span>
-                            </div>
+                            </span>
+                        ) : (
+                            <span className="text-ink-soft">New arrival</span>
+                        )}
+                        {canBuy ? (
+                            <span className="ml-auto inline-flex items-center gap-1.5 text-ink-soft">
+                                <span
+                                    aria-hidden="true"
+                                    className="size-1.5 rounded-full bg-emerald-600"
+                                />
+                                In stock
+                            </span>
+                        ) : (
+                            <span className="ml-auto text-ink-soft">
+                                Sold out
+                            </span>
+                        )}
+                    </div>
 
-                            <div className="mb-2 flex items-center">
-                                <span className="text-xs text-gray-600 dark:text-gray-400">
-                                    ⭐ {averageRating} ({reviews.rating}{" "}
-                                    reviews)
+                    {description && (
+                        <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-ink-soft">
+                            {description}
+                        </p>
+                    )}
+
+                    <div className="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                        <span className="text-[1.05rem] font-semibold text-ink">
+                            {formatMoney(effectivePrice, currency)}
+                        </span>
+                        {compareAt && (
+                            <span className="text-sm text-ink-soft line-through decoration-ink-soft/50">
+                                {formatMoney(compareAt, currency)}
+                            </span>
+                        )}
+                    </div>
+
+                    <div className="relative z-10 mt-4 grid gap-2">
+                        {visibleQuantity > 0 ? (
+                            <div className="flex h-11 items-center justify-between rounded-full border border-ink/15 bg-white/50 px-1.5">
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        updateQuantity(id, -1)
+                                    }
+                                    aria-label={`Decrease quantity of ${name}`}
+                                    className="grid size-8 place-items-center rounded-full text-ink transition-colors hover:bg-ink/5"
+                                >
+                                    <Minus
+                                        aria-hidden="true"
+                                        className="size-4"
+                                    />
+                                </button>
+                                <span
+                                    className="text-sm font-semibold tabular-nums text-ink"
+                                    aria-live="polite"
+                                >
+                                    {visibleQuantity}
                                 </span>
+                                <button
+                                    type="button"
+                                    onClick={() => updateQuantity(id, 1)}
+                                    disabled={visibleQuantity >= inStock}
+                                    aria-label={`Increase quantity of ${name}`}
+                                    className="grid size-8 place-items-center rounded-full text-ink transition-colors hover:bg-ink/5 disabled:cursor-not-allowed disabled:opacity-35"
+                                >
+                                    <Plus
+                                        aria-hidden="true"
+                                        className="size-4"
+                                    />
+                                </button>
                             </div>
-
-                            <p className="mb-3 line-clamp-2 text-sm text-gray-600 dark:text-gray-400">
-                                {description.slice(0, 30)}...
-                            </p>
-                        </div>
-
-                        <div className="mt-auto flex flex-col">
-                            <div className="text-lg font-bold text-rose-700 dark:text-rose-400">
-                                {discountedPrice && (
-                                    <span>
-                                        {currency}
-                                        {(discountedPrice / 100).toFixed(2)}
-                                    </span>
-                                )}
-                                <span className="ml-2 text-sm line-through text-gray-500 dark:text-gray-400">
-                                    {currency}
-                                    {(basePrice / 100).toFixed(2)}
-                                </span>
-                            </div>
-
-                            {inStock > 0 && (
-                                <p className="mt-1 text-sm text-green-600 dark:text-green-400">
-                                    In stock ({inStock})
-                                </p>
-                            )}
-                        </div>
+                        ) : (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() =>
+                                    onAddToCart(id, 1, userId)
+                                }
+                                disabled={isPending || !canBuy}
+                                aria-busy={isPending}
+                                className="h-11 w-full rounded-full border-ink/15 bg-white/50 px-5 text-sm font-semibold text-ink shadow-none hover:border-ink/25 hover:bg-white hover:text-ink disabled:opacity-60"
+                            >
+                                {isPending
+                                    ? "Adding…"
+                                    : canBuy
+                                      ? "Add to cart"
+                                      : "Sold out"}
+                            </Button>
+                        )}
+                        <Button
+                            type="button"
+                            onClick={onBuyNow}
+                            disabled={!canBuy}
+                            className="h-11 w-full rounded-full bg-ink px-5 text-sm font-semibold text-cream shadow-none transition-colors hover:bg-brand focus-visible:ring-brand/35 disabled:opacity-50"
+                        >
+                            Buy now
+                            <ArrowUpRight
+                                aria-hidden="true"
+                                className="size-4"
+                            />
+                        </Button>
                     </div>
                 </div>
-                <div className="flex flex-col gap-2 px-4 pb-5">
-                    {quantity && quantity > 0 ? (
-                        <Button
-                            variant="outline"
-                            className="w-full border-gray-300 bg-white text-gray-800 transition-all hover:border-orange-50 hover:bg-wrap-orange-dull/10 hover:text-wrap-orange-dull dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:border-rose-500 dark:hover:bg-gray-700 text-sm cursor-pointer"
-                        >
-                            <span onClick={() => updateQuantity(id, -1)}>
-                                <Minus className="h-4 w-4" />
-                            </span>
-                            <span className="w-8 text-center">{quantity}</span>
-                            <span onClick={() => updateQuantity(id, 1)}>
-                                <Plus className="h-4 w-4" />
-                            </span>
-                        </Button>
-                    ) : (
-                        <Button
-                            variant="outline"
-                            onClick={() => onAddToCart(id, 1, userId)}
-                            className="w-full border-gray-300 bg-white text-gray-800 transition-all hover:border-orange-50 hover:bg-wrap-orange-dull/10 hover:text-wrap-orange-dull dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:border-rose-500 dark:hover:bg-gray-700 text-sm cursor-pointer"
-                        >
-                            {isPending ? "Adding..." : "Add to Cart"}
-                        </Button>
-                    )}
-                    <Button
-                        onClick={onBuyNow}
-                        className="w-full cursor-pointer bg-gradient-to-r from-wrap-orange-dull to-yellow-200 text-white transition-all hover:from-wrap-orange hover:to-yellow-500 text-sm"
-                    >
-                        {"Buy Now"}
-                    </Button>
-                </div>
-            </div>
+            </article>
+
             {openBuyNow && data?.user && (
                 <BuySheet
                     setOpenBuyNow={setOpenBuyNow}
                     productId={id}
                     basePrice={basePrice}
                     categoryName={category?.name ?? ""}
-                    discountedPrice={discountedPrice ?? 0}
-                    image={images[0]}
+                    discountedPrice={effectivePrice}
+                    image={images?.[0] || "/images/wrap-premium.jpg"}
                     inStock={inStock}
                     name={name}
                 />

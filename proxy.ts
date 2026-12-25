@@ -25,7 +25,7 @@ const userRoutes = [
 
 const protectedRoutes = ["/cart", "/add-address", "/checkout", "/profile"];
 
-export const middleware = async (req: NextRequest) => {
+export const proxy = async (req: NextRequest) => {
     const { pathname } = req.nextUrl;
 
     if (

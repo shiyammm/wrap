@@ -11,22 +11,13 @@ import { useRouter } from "next/navigation";
 import { useSession } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { useEffect, useState } from "react";
 
 const NavAuthActions = () => {
-    const [showAuthButtons, setShowAuthButtons] = useState(true);
     const { data } = useSession();
     const user = data?.user;
-
-    useEffect(() => {
-        if (data?.user.id) {
-            setShowAuthButtons(!showAuthButtons);
-        }
-    }, [data?.user.id, showAuthButtons]);
-
     const router = useRouter();
 
-    if (showAuthButtons) {
+    if (!user?.id) {
         return (
             <div className="flex gap-2">
                 <Button variant="outline" size="sm" asChild>

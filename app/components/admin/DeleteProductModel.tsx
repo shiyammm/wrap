@@ -24,13 +24,20 @@ export function DeleteProductModel({
 }) {
     const [productDetail, setProductDetail] = useState<Product | null>(null);
 
-    const fetchProductToDelete = async (productId: string) => {
-        const data = await deleteProduct(productId);
-        setProductDetail(data);
-    };
-
     useEffect(() => {
-        fetchProductToDelete(productId);
+        let active = true;
+
+        deleteProduct(productId)
+            .then((data) => {
+                if (active) setProductDetail(data);
+            })
+            .catch((error) => {
+                console.error("Failed to load product details:", error);
+            });
+
+        return () => {
+            active = false;
+        };
     }, [productId]);
 
     return (

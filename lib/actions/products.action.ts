@@ -144,7 +144,12 @@ export const getProductByParams = async (
 
         return { products, totalCount };
     } catch (error) {
-        console.error("Error fetching products:", error);
+        // Callers can fall back to preview content; avoid logging at error
+        // level so a missing/unreachable database doesn't trip the dev overlay.
+        console.warn(
+            "Product catalogue query failed:",
+            error instanceof Error ? error.message : error
+        );
         throw new Error("Failed to fetch products data");
     }
 };

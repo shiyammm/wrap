@@ -21,7 +21,7 @@ export function Navbar() {
         <nav className="w-full border-b py-2 bg-white sticky top-0 z-50">
             <div className="flex items-center justify-between px-4 py-2 mx-auto">
                 <div className="flex items-center font-playwrite">
-                    <Image src={Logo} alt="logo" width={40} height={40} />
+                    <Image src={Logo} alt="" width={36} height={36} className="size-9" />
                     Wrap It
                 </div>
 

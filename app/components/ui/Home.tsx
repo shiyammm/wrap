@@ -1,12 +1,25 @@
-import React from "react";
 import Hero from "./Hero";
-import BestGiftsSection from "./BestGifts";
+import TrustBar from "./TrustBar";
+import Occasions from "./Occasions";
+import OccasionTicker from "./OccasionTicker";
+import BestGifts from "./BestGifts";
+import WrapStudio from "./WrapStudio";
+import Testimonials from "./Testimonials";
+import Faq from "./Faq";
+import CtaBanner from "./CtaBanner";
 
 const HomePage = () => {
     return (
-        <div className="container mx-auto">
+        <div className="bg-cream-50">
             <Hero />
-            <BestGiftsSection />
+            <TrustBar />
+            <Occasions />
+            <OccasionTicker />
+            <BestGifts />
+            <WrapStudio />
+            <Testimonials />
+            <Faq />
+            <CtaBanner />
         </div>
     );
 };

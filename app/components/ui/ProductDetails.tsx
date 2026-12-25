@@ -77,8 +77,30 @@ export default function ProductDetails({
     };
 
     useEffect(() => {
-        fetchProductFromCart();
-    }, [data?.user.id]);
+        const userId = data?.user?.id;
+        if (!userId) return;
+
+        let active = true;
+
+        getProductFromCart(id, userId)
+            .then((res) => {
+                if (!active) return;
+                const firstProduct = res?.product?.[0];
+                setQuantity(
+                    firstProduct?.productId === id
+                        ? firstProduct.quantity
+                        : 0
+                );
+            })
+            .catch((err) => {
+                console.error("Failed to fetch cart product", err);
+                if (active) setQuantity(0);
+            });
+
+        return () => {
+            active = false;
+        };
+    }, [data?.user?.id, id]);
 
     const onAddToCart = async (id: string, quantity: number) => {
         if (!data?.user.id) {
